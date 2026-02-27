@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Sorteo Mustang 250cc</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #0f172a; color: white; }
+        .numero { height: 45px; display: flex; align-items: center; justify-content: center; border-radius: 8px; cursor: pointer; font-weight: 800; transition: 0.2s; border: 1px solid rgba(255,255,255,0.05); }
+        .disponible { background: linear-gradient(145deg, #16a34a, #15803d); }
+        .apartado { background: linear-gradient(145deg, #facc15, #eab308); color: black; }
+        .vendido { background: linear-gradient(145deg, #ef4444, #dc2626); position: relative; }
+        .vendido::after { content: '✕'; position: absolute; opacity: 0.3; font-size: 1.5rem; }
+        .seleccionado { outline: 4px solid white; transform: scale(1.1); z-index: 10; box-shadow: 0 0 15px rgba(255,255,255,0.5); }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+    </style>
+</head>
+<body class="p-4 relative min-h-screen">
+    <button onclick="toggleLogin()" id="loginBtn" class="fixed top-4 right-4 z-50 bg-slate-800 text-slate-400 p-2 rounded hover:text-white transition shadow-lg border border-slate-700">⚙️ Ingresar</button>
+
+    <div class="max-w-[1400px] mx-auto flex flex-col lg:flex-row gap-6 mt-12">
+        
+        <div class="lg:w-1/3 space-y-4">
+            <div class="glass p-6 rounded-2xl shadow-2xl sticky top-4">
+                <h1 id="tituloRifa" class="text-3xl font-black text-yellow-500 uppercase mb-4 text-center">CARGANDO...</h1>
+                <button id="btnEditarTit" onclick="cambiarTitulo()" class="w-full text-xs text-slate-400 underline mb-4 hidden text-center">Editar Título</button>
+                
+                <div id="infoPublica" class="text-sm text-slate-300 whitespace-pre-line leading-relaxed mb-6"></div>
+
+                <a href="https://chat.whatsapp.com/FJpAiTMKQ6j2HqaVy2yovZ" target="_blank" class="block w-full bg-green-600 hover:bg-green-500 text-center py-3 rounded-xl font-bold transition shadow-lg">
+                    📱 Unirme al Grupo WhatsApp
+                </a>
+
+                <div id="panelEditorInfo" class="hidden mt-6 pt-6 border-t border-slate-700">
+                    <label class="text-xs text-yellow-500 font-bold mb-2 block">EDITAR INFORMACIÓN:</label>
+                    <textarea id="infoInput" class="w-full bg-slate-900 p-3 rounded-lg h-64 text-xs text-slate-300 border border-slate-600 outline-none"></textarea>
+                    <button onclick="guardarConfig()" class="w-full bg-yellow-500 text-black font-bold py-2 rounded-lg mt-2 text-sm">Guardar Cambios Nube</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="lg:w-2/3 space-y-4">
+            
+            <div class="glass p-4 rounded-xl text-center shadow-lg">
+                <input type="text" id="buscador" onkeyup="buscarNumero()" placeholder="🔍 Buscar número..." class="w-full max-w-sm bg-slate-900 text-center p-3 rounded-full border border-slate-600 outline-none font-bold mb-4">
+                
+                <div id="stats" class="flex flex-wrap gap-4 justify-center mb-4 font-bold text-sm uppercase"></div>
+                
+                <div class="flex flex-wrap gap-2 justify-center text-sm">
+                    <button onclick="filtrar('todos')" class="bg-blue-600 px-4 py-1 rounded-full font-bold">Todos</button>
+                    <button onclick="filtrar('disponible')" class="bg-green-600 px-4 py-1 rounded-full font-bold">Libres</button>
+                    <button onclick="filtrar('apartado')" class="bg-yellow-500 text-black px-4 py-1 rounded-full font-bold">Apartados</button>
+                    <button onclick="filtrar('vendido')" class="bg-red-600 px-4 py-1 rounded-full font-bold">Vendidos</button>
+                </div>
+            </div>
+
+            <div id="adminPanel" class="hidden glass p-4 rounded-xl flex flex-wrap gap-2 items-end border border-yellow-500/50">
+                <input type="text" id="massIds" placeholder="Números (ej: 001)" class="bg-slate-900 p-2 rounded text-yellow-400 font-bold w-48 outline-none">
+                <select id="massState" class="bg-slate-900 p-2 rounded font-bold text-white">
+                    <option value="disponible">Libre</option>
+                    <option value="apartado">Apartado</option>
+                    <option value="vendido">Vendido</option>
+                </select>
+                <input type="text" id="adminName" placeholder="Comprador" class="bg-slate-900 p-2 rounded w-48 outline-none text-white">
+                
+                <button onclick="guardarNumeros()" class="bg-yellow-500 text-black font-bold px-4 py-2 rounded">Guardar</button>
+                <button onclick="postCmd('/api/backup', 'Respaldo ok')" class="bg-blue-600 p-2 rounded" title="Respaldo">💾</button>
+                <button onclick="restaurarRespaldo()" class="bg-orange-500 p-2 rounded" title="Restaurar">⏪</button>
+                <button onclick="resetearDB()" class="bg-red-600 p-2 rounded" title="Borrar Todo">🗑️</button>
+            </div>
+
+            <div id="grid" class="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-2 pb-24 glass p-4 rounded-xl"></div>
+        </div>
+    </div>
+
+    <div id="carrito" class="hidden fixed bottom-6 left-1/2 transform -translate-x-1/2 bg-green-600 text-white p-4 rounded-full shadow-2xl flex items-center gap-4 z-50 border-2 border-green-400">
+        <span id="textoCarrito" class="font-bold whitespace-nowrap"></span>
+        <button onclick="enviarWhatsApp()" class="bg-white text-green-700 px-6 py-2 rounded-full font-black hover:bg-slate-100 transition whitespace-nowrap">Pedir WhatsApp</button>
+    </div>
+
+    <script>
+        let p = sessionStorage.getItem('adminPass') || "";
+        let esAdmin = !!p;
+        let seleccionados = [];
+
+        async function load() {
+            const r = await fetch('/api/datos');
+            const data = await r.json();
+            
+            document.getElementById('tituloRifa').innerText = data.config.titulo.toUpperCase();
+            document.getElementById('infoPublica').innerText = data.config.info;
+            document.getElementById('infoInput').value = data.config.info;
+
+            if(esAdmin) {
+                document.getElementById('adminPanel').classList.remove('hidden');
+                document.getElementById('panelEditorInfo').classList.remove('hidden');
+                document.getElementById('btnEditarTit').classList.remove('hidden');
+                document.getElementById('loginBtn').innerText = "🔴 Salir Admin";
+                document.getElementById('loginBtn').classList.add('bg-red-600', 'text-white');
+            }
+
+            const g = document.getElementById('grid');
+            g.innerHTML = '';
+            seleccionados = [];
+            actualizarCarrito();
+
+            let v = 0, a = 0, l = 0;
+            data.numeros.forEach(n => {
+                if(n.estado === 'vendido') v++; else if(n.estado === 'apartado') a++; else l++;
+                const d = document.createElement('div');
+                d.className = `numero ${n.estado}`;
+                d.innerText = n.id;
+                d.title = esAdmin && n.nombre ? n.nombre : (n.estado === 'disponible' ? 'Libre' : 'No disponible');
+                
+                d.onclick = () => {
+                    if(esAdmin) { 
+                        const input = document.getElementById('massIds');
+                        input.value = input.value ? input.value + ', ' + n.id : n.id;
+                    } else {
+                        if(n.estado !== 'disponible') return;
+                        const idx = seleccionados.indexOf(n.id);
+                        if(idx > -1) { seleccionados.splice(idx, 1); d.classList.remove('seleccionado'); }
+                        else { seleccionados.push(n.id); d.classList.add('seleccionado'); }
+                        actualizarCarrito();
+                    }
+                };
+                g.appendChild(d);
+            });
+            document.getElementById('stats').innerHTML = `<span class='text-green-500'>Libres: ${l}</span> <span class='text-yellow-500'>Apartados: ${a}</span> <span class='text-red-500'>Vendidos: ${v}</span>`;
+        }
+
+        async function guardarConfig() {
+            const res = await fetch('/api/config', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ titulo: document.getElementById('tituloRifa').innerText, info: document.getElementById('infoInput').value, pass: p })
+            });
+            if(res.ok) alert("✅ Guardado permanentemente");
+        }
+
+        function cambiarTitulo() {
+            const n = prompt("Nuevo Título:");
+            if(n) { document.getElementById('tituloRifa').innerText = n; guardarConfig(); }
+        }
+
+        function toggleLogin() {
+            if(esAdmin) { sessionStorage.removeItem('adminPass'); location.reload(); }
+            else { const int = prompt("Clave:"); if(int === 'admin123') { sessionStorage.setItem('adminPass', int); location.reload(); } }
+        }
+
+        async function postCmd(url, msg) {
+            if(esAdmin) {
+                const r = await fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pass:p})});
+                if(r.ok) { alert(msg); load(); }
+            }
+        }
+
+        const resetearDB = () => { if(confirm("¿BORRAR TODO?")) postCmd('/api/reset', "Limpio"); };
+        const restaurarRespaldo = () => { if(confirm("¿Restaurar versión anterior?")) postCmd('/api/restore', "Restaurado"); };
+
+        async function guardarNumeros() {
+            if(!esAdmin) return;
+            const ids = document.getElementById('massIds').value.split(',').filter(i => i.trim() !== '');
+            const res = await fetch('/api/update', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ ids, estado: document.getElementById('massState').value, nombre: document.getElementById('adminName').value, pass: p })
+            });
+            if(res.ok) { load(); document.getElementById('massIds').value = ''; filtrar('todos'); }
+        }
+
+        function actualizarCarrito() {
+            const c = document.getElementById('carrito');
+            if(seleccionados.length > 0) {
+                c.classList.remove('hidden');
+                document.getElementById('textoCarrito').innerText = `Boletos: ${seleccionados.join(', ')}`;
+            } else c.classList.add('hidden');
+        }
+
+        function enviarWhatsApp() {
+            const nums = seleccionados.join(', ');
+            window.open(`https://wa.me/584120496690?text=${encodeURIComponent('Hola Jhon, quiero apartar los números: ' + nums)}`, '_blank');
+            seleccionados = [];
+            load();
+        }
+
+        function buscarNumero() {
+            const val = document.getElementById('buscador').value.trim();
+            document.querySelectorAll('.numero').forEach(el => el.style.display = el.innerText.includes(val) ? 'flex' : 'none');
+        }
+
+        function filtrar(e) {
+            document.querySelectorAll('.numero').forEach(el => el.style.display = (e==='todos' || el.classList.contains(e)) ? 'flex' : 'none');
+        }
+
+        load();
+    </script>
+</body>
+</html>

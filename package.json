@@ -1,0 +1,16 @@
+{
+  "name": "rifamustang",
+  "version": "1.0.0",
+  "description": "Sistema de rifa para Jhon Araujo",
+  "main": "server.js",
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.18.2",
+    "sqlite3": "^5.1.7"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "author": "Jhon Araujo",
+  "license": "ISC"
+}
